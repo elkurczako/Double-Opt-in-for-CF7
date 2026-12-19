@@ -402,9 +402,21 @@ function cf7optin_handle_final_email($cf7sub) {
         $reply_to = $settings->get_optin_reply_to();
 		$attachments = $settings->get_optin_attachments();
 		
+		// Undo only CFDB7's storage substitutions for plain output.
+		$plain_data = $form_data;
+		if ($cf7sub->get_db_plugin() === 'cfdb7') {
+			$entities = array('&#047;' => '/', '&#092;' => '\\', '&quot;' => '"', '&#039;' => "'");
+			foreach ($form_data as $key => $value) {
+				if (is_string($value)) {
+					$plain_data[$key] = strtr($value, $entities);
+				}
+			}
+		}
+		$mail_data = ($headers_type === 'html') ? $form_data : $plain_data;
+
 		// mail components - replacing tags with stored values
-		$mail_subject = cf7optin_mail_tags_replace($form_data, $mail_subject);
-		$mail_body = cf7optin_mail_tags_replace($form_data, $mail_body);
+		$mail_subject = cf7optin_mail_tags_replace($plain_data, $mail_subject);
+		$mail_body = cf7optin_mail_tags_replace($mail_data, $mail_body);
 		$headers[] = ($headers_type === 'html') ? 'Content-Type: text/html; charset=UTF-8' : ''; // HTML or plain text email
         $headers[] = ($reply_to === 'true') ? 'Reply-To: ' . $form_data['your-email'] : '';
 		$attachments = cf7optin_get_mail_attachments($form_data, $attachments, $cf7sub->get_db_plugin());//get array of attachment file paths
@@ -412,7 +424,7 @@ function cf7optin_handle_final_email($cf7sub) {
 		// add csv attachment if set in settings
 		if ($add_csv === 'true') {
 			$delimiter = (isset($cf7optin_options['flamingo_csv']) && $cf7optin_options['flamingo_csv'] === 'true') ? ';' : ',';
-			$csv_data = cf7optin_csv_prepare($form_data);
+			$csv_data = cf7optin_csv_prepare($plain_data);
 			$csv_file_patch = cf7optin_make_csv($sub_id, $csv_data, $delimiter); 
 			$attachments[] = $csv_file_patch;
 		}
@@ -457,8 +469,8 @@ function cf7optin_handle_final_email($cf7sub) {
                     $send_conf = true;
                     $headers[] = ($headers_type === 'html') ? 'Content-Type: text/html; charset=UTF-8' : ''; // redeclaring
                     $con_body = $settings->get_optin_con_body();
-                    $con_subject = cf7optin_mail_tags_replace($form_data, $con_subject);
-                    $con_body = cf7optin_mail_tags_replace($form_data, $con_body);
+                    $con_subject = cf7optin_mail_tags_replace($plain_data, $con_subject);
+                    $con_body = cf7optin_mail_tags_replace($mail_data, $con_body);
                     $con_attachment = $settings->get_optin_con_attachment();
                     $attached_file = array();
                     if (!empty($con_attachment)) {
